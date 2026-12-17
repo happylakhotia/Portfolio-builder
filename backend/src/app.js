@@ -54,5 +54,3 @@ export function createApp(locals = {}) {
   return app;
 }
 
-export default createApp;
-
