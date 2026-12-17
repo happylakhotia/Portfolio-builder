@@ -2,6 +2,12 @@
 
 Automatically transform an uploaded PDF resume into a responsive, publishable personal portfolio website with zero manual data entry.
 
+**Live Deployment (Vercel):**
+- **Backend API:** https://portfolio-builder-bice-xi.vercel.app/
+- **API Health:** https://portfolio-builder-bice-xi.vercel.app/api/v1/health
+- **Interactive OpenAPI Docs:** https://portfolio-builder-bice-xi.vercel.app/api/docs
+- **Frontend App:** Deployable from `frontend/` with `VITE_API_URL=https://portfolio-builder-bice-xi.vercel.app`
+
 ---
 
 ## Key Features
@@ -63,9 +69,9 @@ flowchart LR
 
 ## Implementation Approach
 
-1. **Extraction (`backend/src/pipeline/extract.js`):** Validates `%PDF-` magic bytes and page limit (`<= 6`), groups PDF text items by Y-coordinate and sorts left-to-right by X, and extracts clickable `Link` annotations alongside nearby anchor text.
+1. **Extraction (`backend/src/pipeline/extract.js` & `backend/src/lib/pdfjs.js`):** Lazily loads `pdfjs-dist` (with `pdf.worker.mjs` pre-registered and harmless canvas polyfill stubs for clean Vercel cold starts), validates `%PDF-` magic bytes and page limit (`<= 6`), groups PDF text items by Y-coordinate and sorts left-to-right by X, and extracts clickable `Link` annotations alongside nearby anchor text.
 2. **Parsing (`backend/src/pipeline/parse.js`):** Sends `<resume>` text and `<links>` metadata to Gemini using a strict JSON response schema (with prompt-injection boundaries). Falls back automatically to `fallbackParser.js` if no Gemini key is set or an API error occurs.
-3. **Grounding & Normalization (`verify.js` & `normalize.js`):** Ensures contact info exists in the source text/annotations, flags low-overlap entities, deduplicates skills case-insensitively, normalizes URLs, and marks empty sections hidden so no blank sections render.
+3. **Grounding & Normalization (`verify.js` & `normalize.js`):** Ensures contact info exists in the source text/annotations, flags low-overlap entities, deduplicates skills case-insensitively, normalizes URLs, preserves multi-education entries, all contact links (`GitHub`, `LinkedIn`, `LeetCode`, `Website`), and positions of responsibility, and marks empty sections hidden so no blank sections render.
 4. **Single-Source HTML Themes (`backend/src/shared/themes/`):** Pure JS theme renderers (`minimal`, `developer`, `editorial`) generate self-contained HTML with SEO/Open Graph/JSON-LD metadata, dark mode (`prefers-color-scheme`), print CSS, and strict XSS escaping for `/p/:slug` SSR and ZIP downloads.
 
 ---
@@ -75,15 +81,15 @@ flowchart LR
 ```text
 resume-builder/
 ├── backend/
-│   ├── api/index.js                  # Vercel serverless handler exporting Express app
-│   ├── vercel.json                   # Vercel backend rewrite & 60s function timeout
+│   ├── api/index.js                  # Explicit Vercel serverless (req, res) handler for Express
+│   ├── vercel.json                   # Vercel framework: null, catch-all routes, 60s function timeout
 │   ├── prisma/schema.prisma          # User, Resume, and Portfolio models
 │   ├── supabase/migrations/          # SQL migrations (tables, RLS, storage, triggers)
 │   ├── src/
 │   │   ├── config/env.js             # Zod-validated environment configuration
 │   │   ├── controllers/              # Auth, Health, Resumes, Portfolios, Public SSR, Account
 │   │   ├── docs/openapi.yaml         # OpenAPI 3.0 spec served at /api/docs
-│   │   ├── lib/                      # Prisma client, memory PDF store, Supabase, Pino logger
+│   │   ├── lib/                      # Prisma client, lazy pdfjs loader, memory store, Supabase, Pino logger
 │   │   ├── llm/                      # Gemini provider + prompt builder
 │   │   ├── middleware/               # JWT auth, Multer upload, PDF validator, Zod validator, rate limit
 │   │   ├── pipeline/                 # extract -> parse -> verify -> normalize -> queue
@@ -168,9 +174,9 @@ resume-builder/
 
 Deploy as **two Vercel projects** from this single GitHub repository (recommended for monorepos):
 
-### 1. Deploy Backend (`Root Directory: backend`)
+### 1. Deploy Backend (`Root Directory: backend`) — Live at `https://portfolio-builder-bice-xi.vercel.app`
 1. Import the repository in Vercel and set **Root Directory** to `backend`.
-2. Vercel automatically detects [backend/vercel.json](file:///home/happy/Desktop/resume-builder/backend/vercel.json) and [backend/api/index.js](file:///home/happy/Desktop/resume-builder/backend/api/index.js).
+2. Vercel uses [backend/vercel.json](backend/vercel.json) (`framework: null`, catch-all `routes` to `/api/index.js`, `maxDuration: 60`) and [backend/api/index.js](backend/api/index.js).
 3. Add Environment Variables in Vercel Project Settings:
    - `NODE_ENV=production`
    - `DATABASE_URL` and `DIRECT_URL` (with URL-encoded password)
@@ -178,17 +184,20 @@ Deploy as **two Vercel projects** from this single GitHub repository (recommende
    - `GEMINI_API_KEY` (optional)
    - `GEMINI_MODEL=gemini-2.5-flash`
    - `WEB_ORIGIN=https://<your-frontend>.vercel.app`
-   - `PUBLIC_BASE_URL=https://<your-backend>.vercel.app`
-4. Deploy and verify `https://<your-backend>.vercel.app/api/v1/health`.
+   - `PUBLIC_BASE_URL=https://portfolio-builder-bice-xi.vercel.app`
+4. Deploy and verify `https://portfolio-builder-bice-xi.vercel.app/` (`200 OK`) and `https://portfolio-builder-bice-xi.vercel.app/api/v1/health`.
 
-> **Note:** On Vercel (`VERCEL=1`), `POST /api/v1/resumes` automatically runs the PDF pipeline inline before returning so serverless invocations never freeze mid-parse.
+> **Serverless Production Notes:**
+> - On Vercel (`VERCEL=1`), `POST /api/v1/resumes` automatically runs the PDF pipeline inline before returning so serverless invocations never freeze mid-parse.
+> - `backend/src/app.js` exports only `{ createApp }` (no default export) and `vercel.json` sets `"framework": null` so Vercel's zero-config Express detector never intercepts `/` directly; every route enters cleanly through `backend/api/index.js`.
+> - `pdfjs-dist` is lazy-loaded inside `backend/src/lib/pdfjs.js` so cold starts on non-PDF routes emit zero `@napi-rs/canvas` polyfill warnings.
 
 ### 2. Deploy Frontend (`Root Directory: frontend`)
 1. Import the same repository in Vercel as a second project and set **Root Directory** to `frontend`.
 2. Framework Preset: **Vite** (`npm run build`, output `dist`).
 3. Add Environment Variable:
-   - `VITE_API_URL=https://<your-backend>.vercel.app`
-4. Deploy! [frontend/vercel.json](file:///home/happy/Desktop/resume-builder/frontend/vercel.json) handles SPA client-side routing rewrites (`/auth`, `/dashboard`, `/processing`, `/portfolio`).
+   - `VITE_API_URL=https://portfolio-builder-bice-xi.vercel.app`
+4. Deploy! [frontend/vercel.json](frontend/vercel.json) handles SPA client-side routing rewrites (`/auth`, `/dashboard`, `/processing`, `/portfolio`).
 
 ---
 
@@ -198,6 +207,7 @@ Full interactive OpenAPI documentation is available at `/api/docs`.
 
 | Method & Path | Auth | Purpose |
 | :--- | :---: | :--- |
+| `GET /` | — | API service metadata & quick links (`200 OK`) |
 | `GET /api/v1/health` | — | Uptime, Prisma DB reachability, LLM status |
 | `POST /api/v1/auth/guest` | — | Create instant anonymous guest session & JWT |
 | `POST /api/v1/auth/signup` | — | Register user & issue JWT |
