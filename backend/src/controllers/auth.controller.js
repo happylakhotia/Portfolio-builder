@@ -1,7 +1,7 @@
 import { prisma } from '../lib/prisma.js';
 import { ERROR_CODES } from '../shared/schemas/errors.js';
 import { AppError } from '../utils/AppError.js';
-import { signupUser, loginUser, getCurrentUser } from '../services/auth.service.js';
+import { signupUser, loginUser, getCurrentUser, createGuestSession } from '../services/auth.service.js';
 
 function resolveDb(req) {
   const db = req.app?.locals?.prisma || prisma;
@@ -28,6 +28,11 @@ export async function loginController(req, res) {
     password: req.body.password,
   });
   res.status(200).json({ success: true, data });
+}
+
+export async function guestController(req, res) {
+  const data = await createGuestSession({ db: resolveDb(req) });
+  res.status(201).json({ success: true, data });
 }
 
 export async function meController(req, res) {

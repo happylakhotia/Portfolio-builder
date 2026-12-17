@@ -469,6 +469,17 @@ describe('API integration tests (Prisma ORM layer)', () => {
     const logoutRes = await request(authApp).post('/api/v1/auth/logout');
     expect(logoutRes.status).toBe(200);
     expect(logoutRes.body.data.loggedOut).toBe(true);
+
+    const guestRes = await request(authApp).post('/api/v1/auth/guest');
+    expect(guestRes.status).toBe(201);
+    expect(guestRes.body.data.user.isGuest).toBe(true);
+    expect(guestRes.body.data.token).toBeTruthy();
+
+    const guestMeRes = await request(authApp)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${guestRes.body.data.token}`);
+    expect(guestMeRes.status).toBe(200);
+    expect(guestMeRes.body.data.isGuest).toBe(true);
   });
 
   it('marks image-only PDF as failed with NO_EXTRACTABLE_TEXT', async () => {

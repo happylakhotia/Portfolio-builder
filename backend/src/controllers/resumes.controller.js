@@ -15,7 +15,7 @@ export async function uploadResumeController(req, res) {
     enqueue: req.app?.locals?.enqueueResume,
   });
 
-  const statusCode = result.deduped ? 200 : 202;
+  const statusCode = result.deduped || result.status === 'ready' ? 200 : 202;
   res.status(statusCode).json({
     success: true,
     data: {

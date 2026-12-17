@@ -76,6 +76,7 @@ export default function PortfolioDashboard() {
   const fileInputRef = useRef(null);
   const {
     user,
+    isGuestSession,
     authLoading,
     portfolioId,
     portfoliosList,
@@ -122,7 +123,7 @@ export default function PortfolioDashboard() {
     );
   }
 
-  if (!user && !isSampleMode) {
+  if (!user && !isGuestSession && !isSampleMode && !portfolio) {
     return <Navigate to="/auth?mode=login" replace />;
   }
 
@@ -423,13 +424,21 @@ export default function PortfolioDashboard() {
             <AvatarOrInitials portfolio={portfolio} sizeClass="w-9 h-9 text-label-md" />
             <div className="min-w-0">
               <p className="font-label text-label-md text-light-on-surface truncate">
-                {user?.name || portfolio.name}
+                {user?.name || (isGuestSession ? 'Guest Session' : portfolio.name)}
               </p>
               <p className="font-body text-body-sm text-light-on-surface-variant truncate">
                 {user?.email || displayFile.name}
               </p>
             </div>
           </div>
+          {!user && isGuestSession && (
+            <Link
+              to="/auth?mode=signup"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-DEFAULT bg-light-surface-container-low text-light-primary hover:bg-light-surface-container transition-colors duration-state-change font-label text-label-md"
+            >
+              Sign up to save work
+            </Link>
+          )}
           <Link
             to="/"
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-DEFAULT border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change"
@@ -755,12 +764,14 @@ export default function PortfolioDashboard() {
                               isBento ? 'bg-light-surface-container-lowest' : 'bg-light-surface'
                             }`}
                           >
-                            <img
-                              src={proj.image}
-                              alt={proj.title}
-                              className="w-full aspect-video object-cover border-b border-light-outline-variant/40"
-                            />
-                            <div className="p-4 flex flex-col gap-1.5">
+                            {proj.image && (
+                              <img
+                                src={proj.image}
+                                alt={proj.title}
+                                className="w-full aspect-video object-cover border-b border-light-outline-variant/40"
+                              />
+                            )}
+                            <div className="p-4 flex flex-col gap-2">
                               <h4 className="font-title text-title-md text-light-on-surface">
                                 {proj.title}
                               </h4>
@@ -768,6 +779,18 @@ export default function PortfolioDashboard() {
                                 <p className="font-body text-body-sm text-light-on-surface-variant text-balance">
                                   {proj.shortDescription}
                                 </p>
+                              )}
+                              {!proj.image && proj.stack?.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {proj.stack.map((tech) => (
+                                    <span
+                                      key={tech}
+                                      className="px-2 py-0.5 rounded-full bg-light-surface-container-low font-mono text-mono-sm text-light-on-surface"
+                                    >
+                                      {tech}
+                                    </span>
+                                  ))}
+                                </div>
                               )}
                             </div>
                           </div>
@@ -862,15 +885,24 @@ export default function PortfolioDashboard() {
                 <h3 className="font-title text-title-lg text-light-on-surface">
                   Education &amp; Stack
                 </h3>
-                {portfolio.education ? (
-                  <div className="p-3.5 rounded-DEFAULT bg-light-surface border border-light-outline-variant/50">
-                    <p className="font-title text-title-md text-light-on-surface">
-                      {portfolio.education.degree}
-                    </p>
-                    <p className="font-body text-body-sm text-light-on-surface-variant">
-                      {portfolio.education.institution}
-                      {portfolio.education.period ? ` · ${portfolio.education.period}` : ''}
-                    </p>
+                {(portfolio.educations?.length > 0 || portfolio.education) ? (
+                  <div className="flex flex-col gap-2.5">
+                    {(portfolio.educations?.length ? portfolio.educations : [portfolio.education]).map(
+                      (edu, idx) => (
+                        <div
+                          key={`${edu.institution}-${idx}`}
+                          className="p-3.5 rounded-DEFAULT bg-light-surface border border-light-outline-variant/50"
+                        >
+                          <p className="font-title text-title-md text-light-on-surface">
+                            {edu.degree}
+                          </p>
+                          <p className="font-body text-body-sm text-light-on-surface-variant">
+                            {edu.institution}
+                            {edu.period ? ` · ${edu.period}` : ''}
+                          </p>
+                        </div>
+                      )
+                    )}
                   </div>
                 ) : (
                   <p className="font-body text-body-sm text-light-on-surface-variant">

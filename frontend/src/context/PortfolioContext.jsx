@@ -8,14 +8,17 @@ import {
   mapFrontendThemeToBackend,
 } from '../data/sampleResume';
 import {
+  getAnyAuthToken,
   getMeApi,
   getPortfolioById,
   getStoredAuthToken,
+  guestSessionApi,
   listMyPortfolios,
   loginApi,
   logoutApi,
   patchPortfolioById,
   publishPortfolioById,
+  setGuestAuthToken,
   setStoredAuthToken,
   signupApi,
   unpublishPortfolioById,
@@ -30,6 +33,7 @@ const DEFAULT_VISIBLE_SECTIONS = {
 
 export function PortfolioProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [isGuestSession, setIsGuestSession] = useState(false);
   const [authLoading, setAuthLoading] = useState(() => Boolean(getStoredAuthToken()));
 
   const [rawFile, setRawFile] = useState(null);
@@ -108,6 +112,8 @@ export function PortfolioProvider({ children }) {
   const signup = useCallback(
     async ({ name, email, password }) => {
       const { user: nextUser, token } = await signupApi({ name, email, password });
+      setGuestAuthToken('');
+      setIsGuestSession(false);
       setStoredAuthToken(token);
       setUser(nextUser);
       const list = await listMyPortfolios().catch(() => []);
@@ -126,6 +132,8 @@ export function PortfolioProvider({ children }) {
   const login = useCallback(
     async ({ email, password }) => {
       const { user: nextUser, token } = await loginApi({ email, password });
+      setGuestAuthToken('');
+      setIsGuestSession(false);
       setStoredAuthToken(token);
       setUser(nextUser);
       const list = await listMyPortfolios().catch(() => []);
@@ -141,9 +149,18 @@ export function PortfolioProvider({ children }) {
     [applyBackendPortfolioRow]
   );
 
+  const ensureGuestSession = useCallback(async () => {
+    if (getAnyAuthToken()) return;
+    const { token } = await guestSessionApi();
+    setGuestAuthToken(token);
+    setIsGuestSession(true);
+  }, []);
+
   const logout = useCallback(async () => {
     await logoutApi();
     setStoredAuthToken('');
+    setGuestAuthToken('');
+    setIsGuestSession(false);
     setUser(null);
     setRawFile(null);
     setResumeId('');
@@ -277,6 +294,7 @@ export function PortfolioProvider({ children }) {
 
   const value = {
     user,
+    isGuestSession,
     authLoading,
     rawFile,
     resumeId,
@@ -289,6 +307,7 @@ export function PortfolioProvider({ children }) {
     visibleSections,
     signup,
     login,
+    ensureGuestSession,
     logout,
     refreshUserPortfolios,
     applyBackendPortfolioRow,

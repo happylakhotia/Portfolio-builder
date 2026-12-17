@@ -38,6 +38,12 @@ paths:
       responses:
         '200':
           description: Service health status
+  /api/v1/auth/guest:
+    post:
+      summary: Create an anonymous guest session with JWT for frictionless PDF upload
+      responses:
+        '201':
+          description: Guest user created with JWT
   /api/v1/auth/signup:
     post:
       summary: Create a new user account

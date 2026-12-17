@@ -15,7 +15,9 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   WEB_ORIGIN: z.string().default('http://localhost:5173'),
-  PUBLIC_BASE_URL: z.string().default('http://localhost:5000'),
+  PUBLIC_BASE_URL: z
+    .string()
+    .default(process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:5000'),
   JWT_SECRET: z.string().default('portfolify-dev-jwt-secret-change-in-prod'),
   DATABASE_URL: z.string().default(''),
   DIRECT_URL: z.string().default(''),

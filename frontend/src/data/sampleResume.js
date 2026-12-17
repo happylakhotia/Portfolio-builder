@@ -105,6 +105,15 @@ export const SAMPLE_PORTFOLIO = {
     details: "GPA 8.9 / 10.0 · Dean's Academic Merit List · Distributed Systems & HCI",
     period: 'Class of 2019',
   },
+  educations: [
+    {
+      degree: 'B.Tech in Computer Science & Engineering',
+      institution: 'Indian Institute of Technology, Roorkee',
+      details: "GPA 8.9 / 10.0 · Dean's Academic Merit List · Distributed Systems & HCI",
+      period: 'Class of 2019',
+      highlights: [],
+    },
+  ],
   projects: [
     {
       id: 'analytics',
@@ -191,26 +200,25 @@ export function mapBackendPortfolioToView(row) {
     bullets: exp.highlights || [],
   }));
 
-  const firstEdu = (data.education || [])[0];
-  const education = firstEdu
-    ? {
-        degree:
-          [firstEdu.degree, firstEdu.field].filter(Boolean).join(' in ') || firstEdu.institution,
-        institution: firstEdu.institution,
-        details: [firstEdu.grade, ...(firstEdu.highlights || [])].filter(Boolean).join(' · '),
-        period: [firstEdu.startDate, firstEdu.endDate].filter(Boolean).join(' — '),
-      }
-    : null;
+  const educations = (data.education || []).map((edu) => ({
+    degree: [edu.degree, edu.field].filter(Boolean).join(' in ') || edu.institution,
+    institution: edu.institution,
+    details: [edu.grade, ...(edu.highlights || [])].filter(Boolean).join(' · '),
+    period: [edu.startDate, edu.endDate].filter(Boolean).join(' — '),
+    highlights: edu.highlights || [],
+  }));
+  const education = educations[0] || null;
 
   const projects = (data.projects || []).map((p, idx) => ({
     id: `proj-${idx}`,
     title: p.name,
-    image: idx % 2 === 0 ? '/images/project_analytics.jpg' : '/images/project_career.jpg',
+    image: null,
     shortDescription: p.description || (p.highlights && p.highlights[0]) || '',
     description: p.description || (p.highlights && p.highlights[0]) || '',
     stack: p.techStack || [],
     demoHref: p.link || '',
     githubUrl: p.repo || '',
+    highlights: p.highlights || [],
   }));
 
   const achievements = [
@@ -260,6 +268,7 @@ export function mapBackendPortfolioToView(row) {
     skillGroups,
     experience,
     education,
+    educations,
     projects,
     achievements,
     positions,

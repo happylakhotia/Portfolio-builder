@@ -33,14 +33,15 @@ export function verifyPassword(password, stored) {
 }
 
 /**
- * Signs a 7-day HS256 JWT for an authenticated user.
- * @param {{ id: string, email: string, name: string }} user
+ * Signs a 7-day HS256 JWT for an authenticated or guest user.
+ * @param {{ id: string, email: string | null, name: string, isAnonymous?: boolean }} user
  * @returns {Promise<string>}
  */
 export async function signAuthToken(user) {
   return new SignJWT({
     email: user.email,
     name: user.name,
+    isAnonymous: Boolean(user.isAnonymous),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(user.id)
@@ -68,7 +69,7 @@ export async function verifyAppJwt(token) {
     id: payload.sub,
     email: typeof payload.email === 'string' ? payload.email : null,
     name: typeof payload.name === 'string' ? payload.name : null,
-    isAnonymous: false,
+    isAnonymous: Boolean(payload.isAnonymous),
   };
 }
 
@@ -150,20 +151,60 @@ export async function loginUser({ db, email, password }) {
 }
 
 /**
+ * Creates a zero-signup guest user session so visitors can upload and generate
+ * portfolios immediately without hitting a signup wall.
+ */
+export async function createGuestSession({ db }) {
+  const guestId = crypto.randomUUID();
+  const internalEmail = `guest-${guestId}@guest.portfolify.local`;
+
+  await db.user.create({
+    data: {
+      id: guestId,
+      name: 'Guest',
+      email: internalEmail,
+      passwordHash: '',
+    },
+    select: { id: true },
+  });
+
+  await ensureSupabaseAuthUserRow(db, { id: guestId, email: internalEmail });
+
+  const guestUser = {
+    id: guestId,
+    name: 'Guest',
+    email: null,
+    isAnonymous: true,
+    isGuest: true,
+  };
+  const token = await signAuthToken(guestUser);
+  return { user: guestUser, token };
+}
+
+/**
  * Fetches the authenticated user's profile summary.
  */
 export async function getCurrentUser({ db, user }) {
+  if (user.isAnonymous) {
+    return {
+      id: user.id,
+      name: 'Guest',
+      email: null,
+      isGuest: true,
+    };
+  }
   if (db?.user?.findUnique) {
     const found = await db.user.findUnique({
       where: { id: user.id },
       select: { id: true, name: true, email: true, createdAt: true },
     });
-    if (found) return found;
+    if (found) return { ...found, isGuest: false };
   }
   return {
     id: user.id,
     name: user.name || 'Developer',
     email: user.email || null,
+    isGuest: false,
   };
 }
 

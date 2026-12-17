@@ -1,7 +1,8 @@
 import { ensureAnonymousSession } from './supabase';
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const AUTH_TOKEN_KEY = 'portfolify_auth_token';
+let inMemoryGuestToken = '';
 
 export class ApiError extends Error {
   constructor(code, message, status, details) {
@@ -30,17 +31,20 @@ export function setStoredAuthToken(token) {
   }
 }
 
+export function setGuestAuthToken(token) {
+  inMemoryGuestToken = token || '';
+}
+
+export function getAnyAuthToken() {
+  return getStoredAuthToken() || inMemoryGuestToken;
+}
+
 async function apiFetch(path, options = {}) {
   const headers = new Headers(options.headers || {});
   if (!options.skipAuth) {
-    const appToken = getStoredAuthToken();
-    if (appToken) {
-      headers.set('Authorization', `Bearer ${appToken}`);
-    } else {
-      const supaToken = await ensureAnonymousSession();
-      if (supaToken) {
-        headers.set('Authorization', `Bearer ${supaToken}`);
-      }
+    const token = getAnyAuthToken() || (await ensureAnonymousSession());
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
     }
   }
 
@@ -90,6 +94,13 @@ export async function loginApi({ email, password }) {
     skipAuth: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function guestSessionApi() {
+  return apiFetch('/api/v1/auth/guest', {
+    method: 'POST',
+    skipAuth: true,
   });
 }
 

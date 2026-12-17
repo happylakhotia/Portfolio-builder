@@ -6,6 +6,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   signupController,
   loginController,
+  guestController,
   meController,
   logoutController,
 } from '../controllers/auth.controller.js';
@@ -25,6 +26,7 @@ const LoginSchema = z.object({
 
 router.post('/signup', validate(SignupSchema, 'body'), asyncHandler(signupController));
 router.post('/login', validate(LoginSchema, 'body'), asyncHandler(loginController));
+router.post('/guest', asyncHandler(guestController));
 router.get('/me', requireAuth, asyncHandler(meController));
 router.post('/logout', asyncHandler(logoutController));
 

@@ -43,6 +43,7 @@ export default function LandingPage() {
     setSelectedTemplate,
     setResumeId,
     loadPortfolioFromBackend,
+    ensureGuestSession,
     logout,
   } = usePortfolio();
 
@@ -104,12 +105,11 @@ export default function LandingPage() {
     setUploadError('');
 
     if (rawFile) {
-      if (!user) {
-        navigate('/auth?mode=signup&next=upload');
-        return;
-      }
       setIsUploading(true);
       try {
+        if (!user) {
+          await ensureGuestSession();
+        }
         const res = await uploadResumePdf(rawFile);
         setResumeId(res.resumeId);
         if (res.status === 'ready' && res.portfolioId) {

@@ -12,6 +12,9 @@ import {
   Trophy,
   GitPullRequest,
   Mail,
+  Phone,
+  Globe,
+  Code2,
   Upload,
 } from 'lucide-react';
 import { usePortfolio } from '../context/usePortfolio';
@@ -51,6 +54,13 @@ function LinkedInIcon({ className = 'w-4 h-4' }) {
       <circle cx="4" cy="4" r="2" />
     </svg>
   );
+}
+
+function LinkKindIcon({ kind, className = 'w-4 h-4' }) {
+  if (kind === 'github') return <GitHubIcon className={className} />;
+  if (kind === 'linkedin') return <LinkedInIcon className={className} />;
+  if (kind === 'leetcode') return <Code2 className={className} strokeWidth={1.75} />;
+  return <Globe className={className} strokeWidth={1.75} />;
 }
 
 const SKILL_ICONS = {
@@ -117,6 +127,25 @@ export default function GeneratedPortfolio() {
     .map((p) => p.charAt(0).toUpperCase())
     .join('');
 
+  const educations =
+    portfolio.educations?.length > 0
+      ? portfolio.educations
+      : portfolio.education
+      ? [portfolio.education]
+      : [];
+
+  const allLinks =
+    portfolio.links?.length > 0
+      ? portfolio.links
+      : [
+          ...(portfolio.githubUrl
+            ? [{ label: 'GitHub', url: portfolio.githubUrl, kind: 'github' }]
+            : []),
+          ...(portfolio.linkedinUrl
+            ? [{ label: 'LinkedIn', url: portfolio.linkedinUrl, kind: 'linkedin' }]
+            : []),
+        ];
+
   return (
     <div
       className={`min-h-screen flex flex-col text-light-on-surface ${
@@ -166,6 +195,14 @@ export default function GeneratedPortfolio() {
                 className="font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface"
               >
                 Experience
+              </a>
+            )}
+            {educations.length > 0 && (
+              <a
+                href="#education"
+                className="font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface"
+              >
+                Education
               </a>
             )}
             {portfolio.projects.length > 0 && (
@@ -250,30 +287,21 @@ export default function GeneratedPortfolio() {
                 <span className="font-label text-label-lg">Contact Me</span>
               </a>
 
-              {(portfolio.githubUrl || portfolio.linkedinUrl) && (
-                <div className="flex items-center gap-2 pl-2">
-                  {portfolio.githubUrl && (
+              {allLinks.length > 0 && (
+                <div className="flex items-center gap-2 pl-1">
+                  {allLinks.slice(0, 4).map((link) => (
                     <a
-                      href={portfolio.githubUrl}
+                      key={link.url}
+                      href={link.url}
                       target="_blank"
                       rel="noreferrer"
-                      aria-label="GitHub profile"
+                      aria-label={link.label}
+                      title={link.label}
                       className="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
                     >
-                      <GitHubIcon className="w-4 h-4" />
+                      <LinkKindIcon kind={link.kind} className="w-4 h-4" />
                     </a>
-                  )}
-                  {portfolio.linkedinUrl && (
-                    <a
-                      href={portfolio.linkedinUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="LinkedIn profile"
-                      className="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
-                    >
-                      <LinkedInIcon className="w-4 h-4" />
-                    </a>
-                  )}
+                  ))}
                 </div>
               )}
             </div>
@@ -433,8 +461,8 @@ export default function GeneratedPortfolio() {
           </section>
         )}
 
-        {/* Education */}
-        {portfolio.education && (
+        {/* Education (supports multiple degrees/institutions) */}
+        {educations.length > 0 && (
           <section
             id="education"
             className="border-t border-light-outline-variant/50 pt-12 flex flex-col gap-6"
@@ -450,33 +478,38 @@ export default function GeneratedPortfolio() {
               </h2>
             </div>
 
-            <article
-              className={`${cardSurfaceClass} p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4`}
-            >
-              <div className="flex items-start gap-4">
-                <span className="w-10 h-10 rounded-DEFAULT bg-light-surface-container-low text-light-primary flex items-center justify-center shrink-0">
-                  <GraduationCap className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 className="font-title text-title-lg text-light-on-surface">
-                    {portfolio.education.degree}
-                  </h3>
-                  <p className="font-body text-body-md text-light-on-surface-variant">
-                    {portfolio.education.institution}
-                  </p>
-                  {portfolio.education.details && (
-                    <p className="font-body text-body-sm text-light-on-surface-variant mt-1">
-                      {portfolio.education.details}
-                    </p>
+            <div className="flex flex-col gap-4">
+              {educations.map((edu, idx) => (
+                <article
+                  key={`${edu.institution}-${idx}`}
+                  className={`${cardSurfaceClass} p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4`}
+                >
+                  <div className="flex items-start gap-4">
+                    <span className="w-10 h-10 rounded-DEFAULT bg-light-surface-container-low text-light-primary flex items-center justify-center shrink-0">
+                      <GraduationCap className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="font-title text-title-lg text-light-on-surface">
+                        {edu.degree}
+                      </h3>
+                      <p className="font-body text-body-md text-light-on-surface-variant">
+                        {edu.institution}
+                      </p>
+                      {edu.details && (
+                        <p className="font-body text-body-sm text-light-on-surface-variant mt-1">
+                          {edu.details}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {edu.period && (
+                    <span className="font-mono text-mono-md text-light-on-surface-variant tabular-nums shrink-0">
+                      {edu.period}
+                    </span>
                   )}
-                </div>
-              </div>
-              {portfolio.education.period && (
-                <span className="font-mono text-mono-md text-light-on-surface-variant tabular-nums shrink-0">
-                  {portfolio.education.period}
-                </span>
-              )}
-            </article>
+                </article>
+              ))}
+            </div>
           </section>
         )}
 
@@ -496,7 +529,7 @@ export default function GeneratedPortfolio() {
                 Featured Projects
               </h2>
               <p className="font-body text-body-md text-light-on-surface-variant mt-1">
-                Selected production applications and open-source work.
+                Selected applications and technical work.
               </p>
             </div>
 
@@ -507,11 +540,13 @@ export default function GeneratedPortfolio() {
                   className={`${cardSurfaceClass} overflow-hidden flex flex-col justify-between h-full`}
                 >
                   <div>
-                    <img
-                      src={proj.image}
-                      alt={`${proj.title} preview`}
-                      className="w-full aspect-video object-cover border-b border-light-outline-variant/50"
-                    />
+                    {proj.image && (
+                      <img
+                        src={proj.image}
+                        alt={`${proj.title} preview`}
+                        className="w-full aspect-video object-cover border-b border-light-outline-variant/50"
+                      />
+                    )}
                     <div className="p-gutter-lg flex flex-col gap-3">
                       <h3 className="font-title text-title-lg text-light-on-surface">
                         {proj.title}
@@ -520,6 +555,13 @@ export default function GeneratedPortfolio() {
                         <p className="font-body text-body-md text-light-on-surface-variant">
                           {proj.description}
                         </p>
+                      )}
+                      {proj.highlights?.length > 0 && proj.highlights[0] !== proj.description && (
+                        <ul className="list-disc pl-5 flex flex-col gap-1 text-body-sm text-light-on-surface-variant">
+                          {proj.highlights.map((h) => (
+                            <li key={h}>{h}</li>
+                          ))}
+                        </ul>
                       )}
                       {proj.stack?.length > 0 && (
                         <div className="flex flex-wrap gap-2 pt-1">
@@ -560,6 +602,51 @@ export default function GeneratedPortfolio() {
                         </a>
                       )}
                     </footer>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Positions of Responsibility */}
+        {portfolio.positions?.length > 0 && (
+          <section
+            id="positions"
+            className="border-t border-light-outline-variant/50 pt-12 flex flex-col gap-6"
+          >
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              Positions of Responsibility
+            </h2>
+            <div className="flex flex-col gap-4">
+              {portfolio.positions.map((pos, idx) => (
+                <article
+                  key={`${pos.title}-${idx}`}
+                  className={`${cardSurfaceClass} p-gutter-lg flex flex-col gap-2`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-title text-title-lg text-light-on-surface">
+                        {pos.title}
+                      </h3>
+                      {pos.organization && (
+                        <p className="font-label text-label-md text-light-primary">
+                          {pos.organization}
+                        </p>
+                      )}
+                    </div>
+                    {pos.period && (
+                      <span className="font-mono text-mono-sm text-light-on-surface-variant">
+                        {pos.period}
+                      </span>
+                    )}
+                  </div>
+                  {pos.bullets?.length > 0 && (
+                    <ul className="list-disc pl-5 flex flex-col gap-1 text-body-md text-light-on-surface-variant">
+                      {pos.bullets.map((b) => (
+                        <li key={b}>{b}</li>
+                      ))}
+                    </ul>
                   )}
                 </article>
               ))}
@@ -608,7 +695,7 @@ export default function GeneratedPortfolio() {
           </section>
         )}
 
-        {/* Minimal Contact Section */}
+        {/* Contact Section (renders email, phone, and all links) */}
         <section id="contact" className="border-t border-light-outline-variant/50 pt-12 pb-8">
           <div className="bg-light-surface-container-lowest border border-light-outline-variant/60 rounded-xl p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-sm">
             <div className="flex flex-col gap-2">
@@ -631,28 +718,27 @@ export default function GeneratedPortfolio() {
                   <span className="font-label text-label-md">{portfolio.email}</span>
                 </a>
               )}
-              {portfolio.githubUrl && (
+              {portfolio.phone && (
                 <a
-                  href={portfolio.githubUrl}
+                  href={`tel:${portfolio.phone.replace(/\s+/g, '')}`}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-DEFAULT border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change"
+                >
+                  <Phone className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="font-label text-label-md">{portfolio.phone}</span>
+                </a>
+              )}
+              {allLinks.map((link) => (
+                <a
+                  key={link.url}
+                  href={link.url}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-DEFAULT border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change"
                 >
-                  <GitHubIcon className="w-4 h-4" />
-                  <span className="font-label text-label-md">GitHub</span>
+                  <LinkKindIcon kind={link.kind} className="w-4 h-4" />
+                  <span className="font-label text-label-md">{link.label}</span>
                 </a>
-              )}
-              {portfolio.linkedinUrl && (
-                <a
-                  href={portfolio.linkedinUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-DEFAULT border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change"
-                >
-                  <LinkedInIcon className="w-4 h-4" />
-                  <span className="font-label text-label-md">LinkedIn</span>
-                </a>
-              )}
+              ))}
             </div>
           </div>
         </section>

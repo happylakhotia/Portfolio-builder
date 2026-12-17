@@ -6,6 +6,7 @@ import { ERROR_CODES } from '../shared/schemas/errors.js';
 import { AppError } from '../utils/AppError.js';
 import { sha256 } from '../utils/hash.js';
 import { enqueueResume } from '../pipeline/queue.js';
+import { runPipeline } from '../pipeline/runPipeline.js';
 
 /**
  * Handles PDF upload, per-user SHA-256 deduplication via Prisma,
@@ -73,6 +74,23 @@ export async function createResumeUpload({ user, db, file, pageCount, storageCli
   } catch {
     await storage.from('resumes').remove([storagePath]).catch(() => {});
     throw new AppError(ERROR_CODES.INTERNAL_ERROR, 'Failed to create resume record.');
+  }
+
+  // On Vercel serverless, background tasks freeze after response; run inline before returning.
+  if (process.env.VERCEL === '1' && !enqueue) {
+    const result = await runPipeline(resumeId, { prisma: db, storageClient });
+    if (result.status === 'failed') {
+      throw new AppError(
+        result.errorCode || ERROR_CODES.PROCESSING_FAILED,
+        'Resume processing failed.'
+      );
+    }
+    return {
+      deduped: false,
+      resumeId,
+      status: result.status,
+      portfolioId: result.portfolioId,
+    };
   }
 
   // Trigger background worker without awaiting completion
