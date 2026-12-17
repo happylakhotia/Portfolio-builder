@@ -1,0 +1,308 @@
+openapi: 3.0.3
+info:
+  title: Portfolify / Folio API
+  version: 1.0.0
+  description: >
+    Async resume-to-portfolio API backed by Supabase (Auth, Postgres RLS, Storage, Realtime),
+    pdfjs-dist extraction (including hyperlink annotations), Gemini structured output with
+    grounding verification, and server-rendered themes.
+servers:
+  - url: http://localhost:5000
+    description: Local development server
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+paths:
+  /api/v1/health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service health status
+  /api/v1/auth/signup:
+    post:
+      summary: Create a new user account
+      responses:
+        '201':
+          description: User created with JWT
+        '409':
+          description: Email already exists
+  /api/v1/auth/login:
+    post:
+      summary: Authenticate user and issue JWT
+      responses:
+        '200':
+          description: Authenticated user with JWT
+        '401':
+          description: Invalid credentials
+  /api/v1/auth/me:
+    get:
+      summary: Get current authenticated user profile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current user info
+  /api/v1/auth/logout:
+    post:
+      summary: Log out current session
+      responses:
+        '200':
+          description: Logged out
+  /api/v1/resumes:
+    post:
+      summary: Upload a PDF resume for async portfolio generation
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                resume:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Resume queued for processing
+        '200':
+          description: Deduplicated existing ready resume & portfolio
+        '400':
+          description: Missing file
+        '413':
+          description: File too large
+        '415':
+          description: Invalid file type
+        '422':
+          description: Too many pages or invalid PDF
+  /api/v1/resumes/{id}:
+    get:
+      summary: Get resume pipeline status, timings, and portfolioId
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resume status payload
+        '404':
+          description: Not found
+  /api/v1/resumes/{id}/retry:
+    post:
+      summary: Retry a failed resume processing job
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Re-queued
+  /api/v1/resumes/{id}/file:
+    get:
+      summary: Get a 60s signed download URL for the original PDF
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Signed URL payload
+  /api/v1/portfolios:
+    get:
+      summary: List portfolios owned by the current user
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Array of portfolios
+  /api/v1/portfolios/slug-available:
+    get:
+      summary: Check whether a public URL slug is valid and available
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: slug
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: excludeId
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Availability result
+  /api/v1/portfolios/{id}:
+    get:
+      summary: Get a portfolio by ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Full portfolio object
+    patch:
+      summary: Update portfolio content, theme, accent color, or section layout
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Updated portfolio
+    delete:
+      summary: Delete a portfolio
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Deleted
+  /api/v1/portfolios/{id}/publish:
+    post:
+      summary: Publish a portfolio at /p/{slug}
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug:
+                  type: string
+      responses:
+        '200':
+          description: Published portfolio with publicUrl
+        '409':
+          description: Slug already taken
+    delete:
+      summary: Unpublish a portfolio
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Unpublished portfolio
+  /api/v1/portfolios/{id}/export:
+    get:
+      summary: Export a self-contained static HTML portfolio as a ZIP archive
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: application/zip download
+  /api/v1/me:
+    delete:
+      summary: Delete all user storage files, database rows, and auth account
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Account and all data deleted
+  /api/v1/public/portfolios/{slug}:
+    get:
+      summary: Get published portfolio JSON by slug
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Published portfolio JSON
+        '404':
+          description: Not found
+  /p/{slug}:
+    get:
+      summary: Server-rendered public HTML portfolio page
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: text/html portfolio page
+        '404':
+          description: Friendly HTML 404 page
+

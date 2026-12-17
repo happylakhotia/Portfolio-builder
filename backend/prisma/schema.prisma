@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum ResumeStatus {
+  queued
+  extracting
+  parsing
+  verifying
+  building
+  ready
+  failed
+
+  @@map("resume_status")
+}
+
+model User {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("users")
+}
+
+model Resume {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  storagePath    String       @map("storage_path")
+  fileName       String       @map("file_name")
+  fileSize       Int          @map("file_size")
+  fileHash       String       @map("file_hash")
+  pageCount      Int?         @map("page_count")
+  status         ResumeStatus @default(queued)
+  errorCode      String?      @map("error_code")
+  errorMessage   String?      @map("error_message")
+  rawText        String?      @map("raw_text")
+  extractedLinks Json         @default("[]") @map("extracted_links")
+  parser         String?
+  llmModel       String?      @map("llm_model")
+  timings        Json         @default("{}")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  portfolios     Portfolio[]
+
+  @@index([status, updatedAt], map: "resumes_status_updated_idx")
+  @@map("resumes")
+}
+
+model Portfolio {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  resumeId       String?   @map("resume_id") @db.Uuid
+  resume         Resume?   @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  data           Json
+  meta           Json      @default("{}")
+  theme          String    @default("minimal")
+  accentColor    String?   @default("#4f46e5") @map("accent_color")
+  sectionOrder   String[]  @default(["about", "experience", "projects", "skills", "education", "certifications", "achievements", "contact"]) @map("section_order")
+  hiddenSections String[]  @default([]) @map("hidden_sections")
+  slug           String?   @unique
+  isPublished    Boolean   @default(false) @map("is_published")
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  viewCount      Int       @default(0) @map("view_count")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId], map: "portfolios_user_idx")
+  @@map("portfolios")
+}
+
