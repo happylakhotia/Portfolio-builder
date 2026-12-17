@@ -1,4 +1,4 @@
-import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getPdfJs } from '../lib/pdfjs.js';
 import { env } from '../config/env.js';
 import { ERROR_CODES } from '../shared/schemas/errors.js';
 import { AppError } from '../utils/AppError.js';
@@ -23,6 +23,7 @@ export async function validatePdf(req, _res, next) {
 
     let doc;
     try {
+      const pdfjsLib = await getPdfJs();
       const loadingTask = pdfjsLib.getDocument({
         data: new Uint8Array(buf),
         useSystemFonts: true,

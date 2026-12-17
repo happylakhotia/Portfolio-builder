@@ -1,4 +1,4 @@
-import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getPdfJs } from '../lib/pdfjs.js';
 import { ERROR_CODES } from '../shared/schemas/errors.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -101,6 +101,7 @@ function findAnchorTextNearRect(textItems, rect) {
 export async function extractPdfContent(buffer) {
   let doc;
   try {
+    const pdfjsLib = await getPdfJs();
     const task = pdfjsLib.getDocument({
       data: new Uint8Array(buffer),
       useSystemFonts: true,

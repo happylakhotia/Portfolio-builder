@@ -17,6 +17,23 @@ const openApiPath = path.resolve(__dirname, '../docs/openapi.yaml');
 
 const router = Router();
 
+// Root info & silent favicon handling for direct browser visits / Vercel health checks
+router.get('/', (_req, res) => {
+  res.json({
+    success: true,
+    data: {
+      service: 'Portfolify API',
+      status: 'ok',
+      health: '/api/v1/health',
+      docs: '/api/docs',
+    },
+  });
+});
+
+router.get(['/favicon.ico', '/favicon.png'], (_req, res) => {
+  res.status(204).end();
+});
+
 // Swagger UI docs
 const openApiDoc = yaml.load(fs.readFileSync(openApiPath, 'utf8'));
 router.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDoc));
