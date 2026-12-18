@@ -5,7 +5,6 @@ Automatically transform an uploaded PDF resume into a responsive, publishable pe
 **Live Deployment (Vercel):**
 - **Backend API:** https://portfolio-builder-bice-xi.vercel.app/
 - **API Health:** https://portfolio-builder-bice-xi.vercel.app/api/v1/health
-- **Interactive OpenAPI Docs:** https://portfolio-builder-bice-xi.vercel.app/api/docs
 - **Frontend App:** Deployable from `frontend/` with `VITE_API_URL=https://portfolio-builder-bice-xi.vercel.app`
 
 ---
